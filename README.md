@@ -1,7 +1,7 @@
 # Wadbox
 
 Código fuente de Wadbox (`co.qroti.wadbox`), un lanzador de juegos de motor Doom para Android
-que usa [UZDoom](https://github.com/UZDoom/UZDoom). Generado del commit `da107d69`.
+que usa [UZDoom](https://github.com/UZDoom/UZDoom). Generado del commit `3734c31c`.
 
 ## Licencia
 
@@ -21,5 +21,7 @@ apps/doom/tools/compilar-motor.sh
 ./gradlew :apps:doom:assembleDebug -Pwadbox.motor
 ```
 
-El primer script descarga las fuentes de UZDoom, SDL2 y OpenAL Soft con sha256 fijado (o usa las
-de `apps/doom/native/descargas/` si ya están) y aplica los parches de `apps/doom/native/parches/`.
+El primer script descarga las fuentes de UZDoom, SDL2 y OpenAL Soft con sha256 fijado y aplica los
+parches de `apps/doom/native/parches/`. El paquete que acompaña a cada versión ya las trae
+parcheadas en `apps/doom/native/fuentes/`, sin el banco de sonido ni los assets no libres de UZDoom,
+que Wadbox no distribuye.

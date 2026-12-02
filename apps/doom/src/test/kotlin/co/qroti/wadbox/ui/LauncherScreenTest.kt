@@ -6,6 +6,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -56,5 +59,17 @@ class LauncherScreenTest {
         compose.onNodeWithText("CONTROLES").performClick()
         compose.onNodeWithTag("control-FIRE").assertExists()
         guardar("03-editor")
+    }
+
+    @Test fun `acerca de ofrece el fuente y muestra las licencias`() {
+        compose.onNodeWithText("ACERCA DE").performClick()
+        compose.onNodeWithText("arthyom@qroti.org", substring = true).assertExists()
+        guardar("04-acerca")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Freedoom"))
+        compose.onNodeWithText("Freedoom").performClick()
+        compose.onNodeWithText("Redistribution and use", substring = true).assertExists()
+        compose.onNodeWithText("VOLVER").performClick()
+        compose.onNodeWithText("VOLVER").performClick()
+        compose.onNodeWithText("JUGAR").assertExists()
     }
 }

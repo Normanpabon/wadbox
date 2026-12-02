@@ -46,6 +46,9 @@ del motor salió al segundo intento. Diferencias con lo previsto:
 - El motor corre en un **proceso aparte** (`:motor`), no en el principal como decía el SDD: guarda estado global y
   no admite arrancar dos veces en el mismo proceso.
 
+- **1-dic-2026:** el APK deja de incluir `uzdoom.sf2` (declara derechos de Roland) y el logotipo y rótulos de
+  UZDoom; la música usa OPL.
+
 ## Dependencias y descargas aprobadas
 
 | Qué | Versión | Origen | Tamaño de descarga | Licencia |

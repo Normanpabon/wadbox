@@ -24,6 +24,9 @@ Fuente: <https://github.com/freedoom/freedoom/releases/tag/v0.13.0>
 
 Fuentes fijadas por sha256 en [`descargar-motor.py`](../apps/doom/tools/descargar-motor.py).
 
-**Falta antes de distribuir un APK:** registrar las licencias de las librerías que UZDoom trae dentro (ZMusic y sus
-sintetizadores, ZWidget, abseil, bzip2, lzma, miniz, webp y otras) y del soundfont `uzdoom.sf2`; y enlazar las
-fuentes y los parches desde la ficha y «Acerca de» (GPL).
+Las bibliotecas que UZDoom trae dentro (ZMusic y sus sintetizadores, ZWidget, abseil, bzip2, WebP, cppdap y otras)
+conservan su licencia: [`compilar-motor.sh`](../apps/doom/tools/compilar-motor.sh) copia los avisos al APK y «Acerca
+de» los muestra.
+
+**No se distribuyen:** el banco de sonido `uzdoom.sf2` (su cabecera declara derechos de Roland Corporation; la música
+usa el sintetizador OPL), el logotipo y los rótulos de UZDoom, y los assets no libres (`BUILD_NONFREE=OFF`).

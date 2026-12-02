@@ -3,7 +3,7 @@
 
 Deja en apps/doom/fuente-publica/ un repo git independiente, solo con lo necesario para
 compilar la app. Solo entran archivos confirmados en qro-apps: ni binarios ni secretos.
-Con --paquete crea además un .tar.gz que incluye las fuentes originales del motor, para
+Con --paquete crea además un .tar.gz que incluye las fuentes del motor ya parcheadas, para
 entregarlo a quien reciba el APK. No publica nada.
 """
 
@@ -24,11 +24,14 @@ RUTAS = [
     "build.gradle.kts", "settings.gradle.kts", ".gitignore",
     "docs/third-party.md", "docs/adr/0018-wadbox-motor-uzdoom.md",
 ]
+# Del motor, lo que Wadbox no distribuye: el banco de sonido (declara derechos de Roland) y
+# los assets no libres que BUILD_NONFREE=OFF deja fuera
+SIN_REDISTRIBUIR = ("uzdoom/soundfont", "uzdoom/wadsrc_extra/nonfree")
 # Documentación interna de la app, con enlaces a archivos que no se exportan
 EXCLUIDOS = ["apps/doom/README.md"]
 PLUGINS = ("android.application", "android.library", "kotlin.jvm", "kotlin.compose", "kotlin.serialization")
 SECRETOS = re.compile(
-    rb"ca-app-pub-\d|(?i:storePassword|keyPassword)\s*=\s*[^\s$\"{]|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}"
+    rb"ca-app-pub-\d|(?i:storePassword|keyPassword)\s*=\s*(?!llaveSubida\()(?:\"[^\"$]|[^\s$\"{])|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}"
 )
 
 LEEME = """# Wadbox
@@ -54,8 +57,10 @@ apps/doom/tools/compilar-motor.sh
 ./gradlew :apps:doom:assembleDebug -Pwadbox.motor
 ```
 
-El primer script descarga las fuentes de UZDoom, SDL2 y OpenAL Soft con sha256 fijado (o usa las
-de `apps/doom/native/descargas/` si ya están) y aplica los parches de `apps/doom/native/parches/`.
+El primer script descarga las fuentes de UZDoom, SDL2 y OpenAL Soft con sha256 fijado y aplica los
+parches de `apps/doom/native/parches/`. El paquete que acompaña a cada versión ya las trae
+parcheadas en `apps/doom/native/fuentes/`, sin el banco de sonido ni los assets no libres de UZDoom,
+que Wadbox no distribuye.
 """
 
 
@@ -113,14 +118,22 @@ def main() -> int:
 
     if paquete:
         salida = APP / f"wadbox-fuente-{commit}.tar.gz"
-        descargas = APP / "native/descargas"
-        originales = sorted(descargas.glob("*.tar.gz"))
-        if len(originales) != 3:
-            sys.exit("ERROR: se esperaban 3 fuentes originales en native/descargas.")
+        fuentes = APP / "native/fuentes"
+        arboles = [fuentes / n for n in ("uzdoom", "sdl2", "openal-soft")]
+        if not all(a.is_dir() for a in arboles):
+            sys.exit("ERROR: faltan fuentes en native/fuentes.")
+        if "uzdoom.sf2" in (fuentes / "uzdoom/src/CMakeLists.txt").read_text():
+            sys.exit("ERROR: fuentes sin los parches actuales; borra native/fuentes/uzdoom y descarga de nuevo.")
+
+        def filtrar(t: tarfile.TarInfo) -> tarfile.TarInfo | None:
+            partes = f"/{t.name}/"
+            fuera = ("/.git/", *(f"/native/fuentes/{r}/" for r in SIN_REDISTRIBUIR))
+            return None if any(x in partes for x in fuera) else t
+
         with tarfile.open(salida, "w:gz") as tar:
-            tar.add(DESTINO, "wadbox", filter=lambda t: None if "/.git/" in f"/{t.name}/" else t)
-            for original in originales:
-                tar.add(original, f"wadbox/apps/doom/native/descargas/{original.name}")
+            tar.add(DESTINO, "wadbox", filter=filtrar)
+            for arbol in arboles:
+                tar.add(arbol, f"wadbox/apps/doom/native/fuentes/{arbol.name}", filter=filtrar)
         print(f"Paquete completo: {salida}")
     return 0
 

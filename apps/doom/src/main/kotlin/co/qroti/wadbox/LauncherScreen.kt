@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +43,7 @@ import co.qroti.wadbox.data.IwadEntry
 import co.qroti.wadbox.data.ModEntry
 import co.qroti.wadbox.engine.DoomGame
 import co.qroti.wadbox.engine.LaunchProfile
+import co.qroti.wadbox.ui.AcercaDe
 import co.qroti.wadbox.ui.BotonDoom
 import co.qroti.wadbox.ui.Doom
 import co.qroti.wadbox.ui.TituloDoom
@@ -65,6 +65,11 @@ fun LauncherScreen(viewModel: LauncherViewModel, alEditarControles: () -> Unit =
     LifecycleResumeEffect(viewModel) {
         viewModel.alVolver()
         onPauseOrDispose {}
+    }
+
+    if (mostrarAcercaDe) {
+        AcercaDe(alCerrar = { mostrarAcercaDe = false })
+        return
     }
 
     // Cabecera y acciones quedan siempre a la vista; solo la lista se desplaza
@@ -181,17 +186,6 @@ fun LauncherScreen(viewModel: LauncherViewModel, alEditarControles: () -> Unit =
                 acciones()
             }
         }
-    }
-
-    if (mostrarAcercaDe) {
-        AlertDialog(
-            onDismissRequest = { mostrarAcercaDe = false },
-            confirmButton = {
-                TextButton(onClick = { mostrarAcercaDe = false }) { Text(stringResource(R.string.cerrar)) }
-            },
-            title = { Text(stringResource(R.string.acerca_de)) },
-            text = { Text(stringResource(R.string.acerca_de_texto)) },
-        )
     }
 }
 

@@ -139,8 +139,8 @@ class MotorActivity : SDLActivity() {
     companion object {
         const val EXTRA_ARGUMENTOS = "co.qroti.wadbox.ARGUMENTOS"
 
-        /** Renderizador OpenGL ES y sin la ventana de elegir juego. */
+        /** Renderizador OpenGL ES, sin la ventana de elegir juego y música por OPL (no se incluye banco de sonido). */
         private val AJUSTES_ANDROID =
-            arrayOf("+set", "vid_preferbackend", "2", "+set", "gl_es", "1", "+set", "queryiwad", "0")
+            arrayOf("+set", "vid_preferbackend", "2", "+set", "gl_es", "1", "+set", "queryiwad", "0", "+set", "snd_mididevice", "-3")
     }
 }

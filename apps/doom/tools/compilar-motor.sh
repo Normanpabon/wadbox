@@ -46,12 +46,46 @@ LLVM=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 LIBS=$B/jniLibs/arm64-v8a
 DATOS=$B/assets/motor
 rm -rf "$B/jniLibs" "$B/assets"
-mkdir -p "$LIBS" "$DATOS/soundfonts"
+mkdir -p "$LIBS" "$DATOS"
 for lib in "$B/motor/src/libmain.so" "$B/prefix/lib/libSDL2.so" "$B/prefix/lib/libopenal.so" \
     "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
     "$(find "$LLVM/lib/clang" -path '*/linux/aarch64/libomp.so' | head -n 1)"; do
     "$LLVM/bin/llvm-strip" --strip-unneeded -o "$LIBS/$(basename "$lib")" "$lib"
 done
 cp "$B"/motor/*.pk3 "$DATOS/"
-cp "$B/motor/soundfonts/uzdoom.sf2" "$DATOS/soundfonts/"
+# Sin el logotipo ni la marca de UZDoom (ADR 0018). La música usa el sintetizador OPL: el banco
+# de sonido de UZDoom declara derechos de Roland y no se distribuye.
+zip -q -d "$DATOS/uzdoom.pk3" graphics/bootlogo.png ui/banner-dark.png ui/banner-light.png \
+    "credits/UZDoom Logo.txt"
+# Avisos de licencia que muestra «Acerca de»
+AVISOS=$B/assets/licencias
+mkdir -p "$AVISOS"
+U=$N/fuentes/uzdoom
+Z=$U/libraries/ZMusic
+aviso() { cp "$2" "$AVISOS/$1.txt"; }
+aviso "UZDoom" "$U/LICENSE"
+for f in "$U"/docs/licenses/*.txt; do
+    nombre=$(basename "$f" .txt)
+    [ "$nombre" = README ] || aviso "UZDoom - $nombre" "$f"
+done
+for f in "$Z"/licenses/*.txt; do aviso "ZMusic - $(basename "$f" .txt)" "$f"; done
+aviso "ZMusic - DUMB" "$Z/thirdparty/dumb/licence.txt"
+aviso "ZMusic - Game Music Emu" "$Z/thirdparty/game-music-emu/license.txt"
+aviso "ZMusic - TiMidity" "$Z/thirdparty/timidity/COPYING"
+aviso "ZWidget" "$U/libraries/ZWidget/LICENSE.md"
+aviso "Abseil" "$U/libraries/abseil/LICENSE"
+aviso "bzip2" "$U/libraries/bzip2/LICENSE"
+aviso "WebP" "$U/libraries/webp/COPYING"
+aviso "cppdap" "$U/libraries/cppdap/LICENSE"
+aviso "Traducciones de UZDoom" "$U/libraries/Translation/LICENSE"
+aviso "SDL2" "$N/fuentes/sdl2/LICENSE.txt"
+aviso "OpenAL Soft" "$N/fuentes/openal-soft/COPYING"
+aviso "OpenAL Soft - PFFFT" "$N/fuentes/openal-soft/LICENSE-pffft"
+aviso "OpenAL Soft - fmt" "$N/fuentes/openal-soft/fmt-11.2.0/LICENSE"
+aviso "OpenAL Soft - GSL" "$N/fuentes/openal-soft/gsl/LICENSE"
+# Del aviso del NDK, la licencia de LLVM (libc++ y OpenMP)
+sed -n '/^The LLVM Project is under/,/^Software from third parties/{p;/^Software from third parties/q}' \
+    "$NDK/NOTICE.toolchain" | sed '$d' >"$AVISOS/LLVM libc++ y OpenMP (NDK).txt"
+[ -s "$AVISOS/LLVM libc++ y OpenMP (NDK).txt" ]
+
 echo "Motor listo. Ahora: ./gradlew :apps:doom:assembleDebug -Pwadbox.motor"

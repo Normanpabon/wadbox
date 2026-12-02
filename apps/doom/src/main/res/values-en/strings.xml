@@ -20,7 +20,13 @@
     <string name="error_nombre_perfil">Enter a name for the profile.</string>
     <string name="motor_pendiente">The engine is not integrated yet (Phase 0). Your setup is already saved.</string>
     <string name="acerca_de">About</string>
-    <string name="acerca_de_texto">Wadbox will use GZDoom (GPLv3), which is not integrated yet: this version does not run games. It includes Freedoom (freedoom.org), licensed under a modified BSD license. Commercial WADs and mods are user-provided: the app does not include or download them.</string>
+    <string name="acerca_de_texto">Wadbox runs Doom engine games and mods. It includes Freedoom (freedoom.org), licensed under a modified BSD license. You provide commercial WADs and mods: the app does not include or download them.</string>
+    <string name="acerca_de_licencia">Free software under the GNU GPL, version 3 or later, without any warranty. The engine is UZDoom, modified for Android by QRO, together with SDL2 and OpenAL Soft.</string>
+    <string name="acerca_de_fuente">Anyone who receives this app may request the complete source code of its version, free of charge, at arthyom@qroti.org, for three years.</string>
+    <string name="version_app">Version %1$s</string>
+    <string name="politica_privacidad">Privacy policy</string>
+    <string name="licencias">Licenses</string>
+    <string name="volver">Back</string>
     <string name="bundle_freedoom">Freedoom (included)</string>
     <string name="error_archivo_faltante">A file in this setup is missing (did you remove it?). Import it again or create another profile.</string>
     <string name="error_freedoom">Could not install Freedoom. Free up space and reopen the app.</string>

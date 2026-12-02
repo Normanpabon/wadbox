@@ -20,7 +20,13 @@
     <string name="error_nombre_perfil">Escribe un nombre para el perfil.</string>
     <string name="motor_pendiente">El motor todavía no está integrado (Fase 0). La configuración ya queda guardada.</string>
     <string name="acerca_de">Acerca de</string>
-    <string name="acerca_de_texto">Wadbox usará GZDoom (GPLv3), que aún no está integrado: esta versión no ejecuta juegos. Incluye Freedoom (freedoom.org), con licencia BSD modificada. Los WAD comerciales y los mods los aporta el usuario: la app no los incluye ni los descarga.</string>
+    <string name="acerca_de_texto">Wadbox ejecuta juegos y mods de motor Doom. Incluye Freedoom (freedoom.org), con licencia BSD modificada. Los WAD comerciales y los mods los aportas tú: la app no los incluye ni los descarga.</string>
+    <string name="acerca_de_licencia">Software libre bajo la GNU GPL, versión 3 o posterior, sin ninguna garantía. El motor es UZDoom, modificado para Android por QRO, y se acompaña de SDL2 y OpenAL Soft.</string>
+    <string name="acerca_de_fuente">Quien reciba esta app puede pedir sin costo el código fuente completo de su versión a arthyom@qroti.org, durante tres años.</string>
+    <string name="version_app">Versión %1$s</string>
+    <string name="politica_privacidad">Política de privacidad</string>
+    <string name="licencias">Licencias</string>
+    <string name="volver">Volver</string>
     <string name="bundle_freedoom">Freedoom (incluido)</string>
     <string name="error_archivo_faltante">Falta un archivo de esta combinación (¿lo quitaste?). Impórtalo de nuevo o crea otro perfil.</string>
     <string name="error_freedoom">No se pudo instalar Freedoom. Libera espacio y vuelve a abrir la app.</string>

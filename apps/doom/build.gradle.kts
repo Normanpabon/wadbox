@@ -1,3 +1,6 @@
+/** Llave de subida a Play: `wadbox.upload.*` en ~/.gradle/gradle.properties, nunca en el repo. */
+fun llaveSubida(nombre: String): String? = providers.gradleProperty("wadbox.upload.$nombre").orNull
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -20,8 +23,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        val archivo = llaveSubida("storeFile")
+        if (archivo != null) {
+            create("subida") {
+                storeFile = file(archivo)
+                storePassword = llaveSubida("storePassword")
+                keyAlias = llaveSubida("keyAlias")
+                keyPassword = llaveSubida("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Sin llave configurada el AAB sale sin firmar (sirve para revisar R8, no para Play)
+            signingConfig = signingConfigs.findByName("subida")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -79,6 +96,13 @@ if (conMotor) {
         doLast { check(motor.isFile) { "Falta el motor: ejecuta apps/doom/tools/compilar-motor.sh" } }
     }
     tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verificarMotor) }
+}
+
+// Un AAB sin motor no ejecuta juegos: no puede llegar a Play
+if (!conMotor) {
+    tasks.matching { it.name == "packageReleaseBundle" }.configureEach {
+        doFirst { error("El AAB de Wadbox necesita el motor: añade -Pwadbox.motor") }
+    }
 }
 
 val descargarFreedoom = tasks.register("descargarFreedoom") {
