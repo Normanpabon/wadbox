@@ -49,7 +49,7 @@ import co.qroti.wadbox.ui.Doom
 import co.qroti.wadbox.ui.TituloDoom
 
 @Composable
-fun LauncherScreen(viewModel: LauncherViewModel, alEditarControles: () -> Unit = {}) {
+fun LauncherScreen(viewModel: LauncherViewModel, alAbrirAjustes: () -> Unit = {}) {
     val estado by viewModel.state.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     var nombrePerfil by rememberSaveable { mutableStateOf("") }
@@ -98,7 +98,7 @@ fun LauncherScreen(viewModel: LauncherViewModel, alEditarControles: () -> Unit =
             activo = !estado.abriendo,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonDoom(stringResource(R.string.editar_controles), alEditarControles, Modifier.weight(1f))
+            BotonDoom(stringResource(R.string.ajustes), alAbrirAjustes, Modifier.weight(1f))
             BotonDoom(stringResource(R.string.acerca_de), { mostrarAcercaDe = true }, Modifier.weight(1f))
         }
     }

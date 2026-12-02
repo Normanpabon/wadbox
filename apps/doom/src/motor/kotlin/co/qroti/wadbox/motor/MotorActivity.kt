@@ -13,6 +13,10 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.Toast
 import co.qroti.wadbox.R
 import co.qroti.wadbox.controles.ControlesView
+import co.qroti.wadbox.engine.AjustesJuego
+import co.qroti.wadbox.engine.AjustesJuegoStore
+import co.qroti.wadbox.engine.SonidosVibracion
+import co.qroti.wadbox.engine.TouchLayout
 import co.qroti.wadbox.engine.TouchLayoutStore
 import java.io.File
 import org.libsdl.app.SDLActivity
@@ -34,6 +38,17 @@ class MotorActivity : SDLActivity() {
         // Antes de super.onCreate: el motor lee estas variables al arrancar
         Os.setenv("HOME", casa.absolutePath, true)
         Os.setenv("WADBOX_PROGDIR", datos.absolutePath, true)
+        disposicion = TouchLayoutStore(File(filesDir, TouchLayoutStore.FILE_NAME)).load()
+        ajustes = AjustesJuegoStore(File(filesDir, AjustesJuegoStore.FILE_NAME)).load()
+        pk3Vibracion = if (ajustes.vibracion) {
+            try {
+                val pk3 = File(filesDir, "wadbox-vibracion.pk3")
+                SonidosVibracion.escribirPk3(pk3, ajustes)
+                pk3
+            } catch (e: Exception) {
+                null // Sin pk3 se juega sin vibración por sonido
+            }
+        } else null
         super.onCreate(savedInstanceState)
         ponerControles()
     }
@@ -42,13 +57,21 @@ class MotorActivity : SDLActivity() {
 
     override fun getArguments(): Array<String> =
         (intent.getStringArrayExtra(EXTRA_ARGUMENTOS) ?: emptyArray()) + AJUSTES_ANDROID +
-            arrayOf("-logfile", registro.absolutePath)
+            arrayOf("-logfile", registro.absolutePath) +
+            // Cada botón personalizado visible liga su tecla reservada al comando elegido
+            disposicion.bindArgs() +
+            // Vibración y asistencia al apuntar elegidas en los ajustes de juego
+            ajustes.aArgumentos() +
+            // El SNDINFO de vibración por sonido, como argumentos separados (igual que LaunchConfig.toArgs())
+            (pk3Vibracion?.let { arrayOf("-file", it.absolutePath) } ?: emptyArray())
 
     private lateinit var controles: ControlesView
+    private lateinit var disposicion: TouchLayout
+    private lateinit var ajustes: AjustesJuego
+    private var pk3Vibracion: File? = null
 
     /** Los controles táctiles van encima de la superficie de SDL. */
     private fun ponerControles() {
-        val disposicion = TouchLayoutStore(File(filesDir, TouchLayoutStore.FILE_NAME)).load()
         controles = ControlesView(this, disposicion, SalidaSdl)
         addContentView(controles, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }

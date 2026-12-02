@@ -34,6 +34,21 @@ class LaunchConfigTest {
             .containsExactly("-iwad", "/data/freedoom2.wad")
     }
 
+    @Test
+    fun `los binds de los botones personalizados van como argumentos extra`() {
+        val binds = TouchLayout()
+            .toggle(TouchAction.CUSTOM_1)
+            .etiqueta(TouchAction.CUSTOM_1, "Patada")
+            .comando(TouchAction.CUSTOM_1, "+user1")
+            .bindArgs()
+        val config = LaunchConfig(iwadPath = "/data/doom2.wad", extraArgs = binds)
+
+        assertThat(config.toArgs()).containsExactly(
+            "-iwad", "/data/doom2.wad",
+            "+bind kp1 +user1",
+        ).inOrder()
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `un iwad vacío no es válido`() {
         LaunchConfig(" ")

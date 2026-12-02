@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,9 @@ import co.qroti.wadbox.engine.TouchLayout
 import kotlin.math.roundToInt
 
 private const val PASO_TAMANO = 0.02f
+
+/** Comandos habituales de los mods; cada mod define cuál hace qué (ver «Controles» del mod). */
+private val COMANDOS_SUGERIDOS = listOf("+user1", "+user2", "+user3", "+user4", "+zoom", "+altattack", "+reload", "crouch")
 
 /**
  * Editor a pantalla completa: arrastrar para mover; tocar para elegir y cambiar tamaño o visibilidad.
@@ -81,6 +86,7 @@ fun EditorControles(inicial: TouchLayout, alGuardar: (TouchLayout) -> Unit, alCa
                     { disposicion = disposicion.toggle(elegido) },
                 )
             }
+            if (TouchLayout.TECLAS_MOTOR.containsKey(elegido)) ComandosPersonalizados(disposicion, elegido) { disposicion = it }
             Text(
                 stringResource(R.string.opacidad, (control.opacity * 100).roundToInt()),
                 style = MaterialTheme.typography.bodySmall,
@@ -124,6 +130,55 @@ fun EditorControles(inicial: TouchLayout, alGuardar: (TouchLayout) -> Unit, alCa
     }
 }
 
+/** Etiqueta y comando de un botón personalizado: el comando se valida antes de guardarse. */
+@Composable
+private fun ComandosPersonalizados(
+    disposicion: TouchLayout,
+    accion: TouchAction,
+    alCambiar: (TouchLayout) -> Unit,
+) {
+    val control = disposicion.control(accion)
+    var textoComando by remember(accion) { mutableStateOf(control.command.orEmpty()) }
+    val invalido = textoComando.isNotBlank() && !TouchLayout.comandoValido(textoComando)
+
+    Text(stringResource(R.string.editor_etiqueta), style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = control.label.orEmpty(),
+        onValueChange = { alCambiar(disposicion.etiqueta(accion, it)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("etiqueta"),
+    )
+    Text(stringResource(R.string.editor_comando), style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = textoComando,
+        onValueChange = {
+            textoComando = it
+            if (it.isBlank() || TouchLayout.comandoValido(it)) alCambiar(disposicion.comando(accion, it))
+        },
+        isError = invalido,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("comando"),
+    )
+    if (invalido) {
+        Text(
+            stringResource(R.string.editor_comando_invalido),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    Text(stringResource(R.string.editor_comandos), style = MaterialTheme.typography.bodySmall)
+    COMANDOS_SUGERIDOS.chunked(4).forEach { fila ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            fila.forEach { comando ->
+                BotonDoom(comando, {
+                    textoComando = comando
+                    alCambiar(disposicion.comando(accion, comando))
+                })
+            }
+        }
+    }
+}
+
 @Composable
 private fun ControlEditable(
     control: TouchControl,
@@ -159,6 +214,6 @@ private fun ControlEditable(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(control.action.etiqueta(), color = Doom.Hueso.copy(alpha = alfa.coerceAtLeast(0.35f)))
+        Text(control.etiqueta(), color = Doom.Hueso.copy(alpha = alfa.coerceAtLeast(0.35f)))
     }
 }

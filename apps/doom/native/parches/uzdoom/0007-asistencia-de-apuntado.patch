@@ -1,0 +1,107 @@
+diff --git a/src/g_game.cpp b/src/g_game.cpp
+index 134d98e..7ceab8c 100644
+--- a/src/g_game.cpp
++++ b/src/g_game.cpp
+@@ -210,6 +210,18 @@ CVAR (Bool, cl_waitforsave, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG);
+ CVAR (Bool, enablescriptscreenshot, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG);
+ CVAR (Bool, cl_restartondeath, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG);
+ 
++#include <algorithm>
++#include "menustate.h"
++
++// Wadbox: nivel de asistencia al apuntado para controles táctiles.
++// 0 desactivada, 1 baja, 2 media, 3 alta. Se recorta aquí el rango para que
++// un "+set wadbox_aimassist <valor>" inválido no deje valores fuera de 0..3.
++CUSTOM_CVARD (Int, wadbox_aimassist, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG, "aim assist level for touch controls (0-3)")
++{
++	if (self < 0) self = 0;
++	if (self > 3) self = 3;
++}
++
+ FARG(nodraw, "Debug", "Stops the game from drawing anything.", "",
+ 	"Causes ZDoom not to draw anything at all. Only useful with -timedemo.");
+ FARG(noblit, "Debug", "Prevents the screen from updating.", "",
+@@ -817,6 +829,83 @@ void G_BuildTiccmd (usercmd_t *cmd)
+ 		forward += RoundHalfEven(mousey * m_forward); // why round to even?
+ 	}
+ 
++	// Wadbox: asistencia al apuntado.
++	// Inclina suavemente la mira hacia el monstruo hostil visible más cercano
++	// al centro del retículo. Se hace aquí, en G_BuildTiccmd, porque es código
++	// local de cada cliente (seguro en multijugador) y ajusta los mismos
++	// LocalViewAngle/LocalViewPitch que el resto de la entrada de este tic.
++	if (wadbox_aimassist > 0 && gamestate == GS_LEVEL && !demoplayback
++		&& menuactive == MENU_Off && ConsoleState == c_up
++		// Solo si el jugador ya está apuntando o disparando: parado no se corrige.
++		&& ((cmd->buttons & BT_ATTACK) || i_axis_yaw || i_axis_pitch || mousex || mousey))
++	{
++		AActor *mo = players[consoleplayer].mo;
++		if (mo != nullptr && mo->health > 0)
++		{
++			// Semiapertura del cono de captura según nivel: 3°, 6° o 10°.
++			const double semiap = (wadbox_aimassist == 1) ? 3.0 : (wadbox_aimassist == 2) ? 6.0 : 10.0;
++			// Vista de este tic: ángulo del actor más lo acumulado aún sin aplicar. LocalView* son
++			// BAM de 32 bits; yaw positivo = izquierda y pitchAhora positivo = arriba (en el actor,
++			// Pitch positivo mira abajo, de ahí el signo).
++			const DAngle yawAhora = mo->Angles.Yaw + DAngle::fromBam(LocalViewAngle);
++			const DAngle pitchAhora = -mo->Angles.Pitch + DAngle::fromBam(LocalViewPitch);
++
++			AActor *mejor = nullptr;
++			DAngle mejorErr = nullAngle;
++			TThinkerIterator<AActor> it(primaryLevel);
++			AActor *t;
++			while ((t = it.Next()) != nullptr)
++			{
++				// Solo monstruos vivos, disparables y hostiles (ni amigos ni el propio jugador).
++				if (t == mo || t->health <= 0 || !(t->flags & MF_SHOOTABLE)
++					|| !(t->CountsAsKill() || (t->flags3 & MF3_ISMONSTER))
++					|| t->IsFriend(mo))
++				{
++					continue;
++				}
++				if (mo->Distance2D(t) > 1024.0)
++				{
++					continue; // fuera de alcance
++				}
++				const DAngle err = deltaangle(yawAhora, mo->AngleTo(t));
++				if (fabs(err.Degrees()) > semiap)
++				{
++					continue; // fuera del cono
++				}
++				if (!P_CheckSight(mo, t))
++				{
++					continue; // no se apunta a través de paredes
++				}
++				if (mejor == nullptr || fabs(err.Degrees()) < fabs(mejorErr.Degrees()))
++				{
++					mejor = t;
++					mejorErr = err;
++				}
++			}
++
++			if (mejor != nullptr)
++			{
++				// Corrección suave: 12% del error restante por tic y tope de 0.8°,
++				// para que se sienta como una ayuda y no como un imán.
++				const double corrYaw = std::clamp(mejorErr.Degrees() * 0.12, -0.8, 0.8);
++				// Pitch hacia el centro del objetivo visto desde la altura de ojos.
++				const double dz = (mejor->Z() + mejor->Height * 0.5)
++					- (mo->Z() + players[consoleplayer].viewheight);
++				const DAngle pitchObj = DAngle::fromRad(g_atan2(dz, mo->Distance2D(mejor)));
++				const double corrPitch = std::clamp(deltaangle(pitchAhora, pitchObj).Degrees() * 0.12, -0.8, 0.8);
++
++				// cmd->yaw se suma al ángulo del jugador (player.zs: Angle += cmd.yaw) y cmd->pitch
++				// se resta del Pitch: positivo = izquierda y arriba. G_AddViewAngle resta porque su
++				// entrada positiva significa girar a la derecha; aquí el error ya viene con el signo del motor.
++				LocalViewAngle += int(corrYaw * (65536.0 / 360.0)) << 16;
++				if (primaryLevel->IsFreelookAllowed())
++				{
++					LocalViewPitch = std::clamp(LocalViewPitch + (int(corrPitch * (65536.0 / 360.0)) << 16), -0x78000000, 0x78000000);
++				}
++			}
++		}
++	}
++
+ 	cmd->pitch = LocalViewPitch >> 16;
+ 
+ 	if (SendLand)

@@ -55,8 +55,9 @@ class LauncherScreenTest {
     }
 
     @Config(qualifiers = "es-w891dp-h411dp-land-xxhdpi")
-    @Test fun `el editor se abre desde el inicio`() {
-        compose.onNodeWithText("CONTROLES").performClick()
+    @Test fun `el editor se abre desde los ajustes`() {
+        compose.onNodeWithText("AJUSTES").performClick()
+        compose.onNodeWithText("EDITAR CONTROLES TÁCTILES").performClick()
         compose.onNodeWithTag("control-FIRE").assertExists()
         guardar("03-editor")
     }

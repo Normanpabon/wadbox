@@ -1,0 +1,44 @@
+diff --git a/src/playsim/p_interaction.cpp b/src/playsim/p_interaction.cpp
+index 95f5d74..fe32a52 100644
+--- a/src/playsim/p_interaction.cpp
++++ b/src/playsim/p_interaction.cpp
+@@ -52,6 +52,7 @@
+ #include "events.h"
+ #include "actorinlines.h"
+ #include "d_main.h"
++#include "m_haptics.h"
+ 
+ static FRandom pr_botrespawn ("BotRespawn");
+ static FRandom pr_killmobj ("ActorDie");
+@@ -64,6 +65,11 @@ CVAR (Bool, cl_showsprees, true, CVAR_ARCHIVE)
+ CVAR (Bool, cl_showmultikills, true, CVAR_ARCHIVE)
+ EXTERN_CVAR (Bool, show_obituaries)
+ 
++EXTERN_CVAR (Bool, haptics_do_action)
++
++// Wadbox: golpe corto cuando el jugador hiere a un enemigo. 0 desactivado, 1 leve, 2 medio, 3 fuerte.
++CVARD (Int, wadbox_haptics_impact, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG, "haptic feedback level when the player hurts an enemy (0-3)")
++
+ CVAR (Float, sv_damagefactormobj, 1.0, CVAR_SERVERINFO|CVAR_CHEAT)
+ CVAR (Float, sv_damagefactorfriendly, 1.0, CVAR_SERVERINFO|CVAR_CHEAT)
+ CVAR (Float, sv_damagefactorplayer, 1.0, CVAR_SERVERINFO|CVAR_CHEAT)
+@@ -1560,6 +1566,19 @@ static int DoDamageMobj(AActor *target, AActor *inflictor, AActor *source, int d
+ 	if (realdamage >= 0) //Keep this check separated. Mods relying upon negative numbers may break otherwise.
+ 		CallReactToDamage(target, inflictor, source, realdamage, mod, flags, damage);
+ 
++	// Wadbox: el golpe sobre el enemigo suena desde el monstruo y el motor no lo marca como acción del jugador,
++	// así que se pide aquí. Un solo canal: los impactos rápidos no se acumulan.
++	if (realdamage > 0 && source != nullptr && source->player != nullptr
++		&& source->player == &players[consoleplayer] && target != source && target->player == nullptr
++		&& (target->flags & MF_SHOOTABLE) && haptics_do_action)
++	{
++		static const struct { int ticks; double hf, lf; } patterns[] = {
++			{0, 0, 0}, {1, .15, .25}, {2, .3, .45}, {3, .5, .7},
++		};
++		const int level = clamp((int)wadbox_haptics_impact, 0, 3);
++		if (level > 0) Joy_Rumble("wadbox/impact", patterns[level].ticks, patterns[level].hf, patterns[level].lf, 0, 0);
++	}
++
+ 	if (realdamage > 0 && needevent)
+ 	{
+ 		// [ZZ] event handlers only need the resultant damage (they can't do anything about it anyway)

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import co.qroti.core.ui.theme.QroColores
 import co.qroti.core.ui.theme.QroTheme
@@ -96,18 +97,21 @@ fun BotonDoom(
     }
     Box(
         modifier = modifier
-            .heightIn(min = if (principal) 56.dp else 48.dp)
+            .heightIn(min = 48.dp)
             .background(fondo, Doom.Forma)
             .border(if (principal) 2.dp else 1.dp, if (principal) Doom.Fuego else Doom.Sangre, Doom.Forma)
             .clickable(enabled = activo, role = Role.Button, onClick = alPulsar)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = texto.uppercase(),
             color = if (principal) Color.White else Doom.Hueso,
             style = MaterialTheme.typography.labelLarge,
-            fontSize = if (principal) 22.sp else 14.sp,
+            fontSize = if (principal) 18.sp else 13.sp,
+            // Una línea: un texto largo se recorta en lugar de desbordarse del botón
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

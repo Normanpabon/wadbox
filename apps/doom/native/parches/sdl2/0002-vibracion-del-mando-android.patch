@@ -1,0 +1,153 @@
+diff --git a/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java b/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java
+index 9d8b20b..c36a345 100644
+--- a/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java
++++ b/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java
+@@ -7,7 +7,9 @@ import java.util.List;
+ 
+ import android.content.Context;
+ import android.os.Build;
++import android.os.CombinedVibration;
+ import android.os.VibrationEffect;
++import android.os.VibratorManager;
+ import android.os.Vibrator;
+ import android.util.Log;
+ import android.view.InputDevice;
+@@ -77,6 +79,48 @@ public class SDLControllerManager
+         mHapticHandler.pollHapticDevices();
+     }
+ 
++    /**
++     * Wadbox: llamado por SDL mediante JNI. ¿El mando tiene motores de vibración?
++     */
++    public static boolean joystickHasRumble(int device_id) {
++        try {
++            InputDevice device = InputDevice.getDevice(device_id);
++            return device != null && device.getVibratorManager().getVibratorIds().length > 0;
++        } catch (Exception e) {
++            return false;
++        }
++    }
++
++    /**
++     * Wadbox: llamado por SDL mediante JNI. Intensidades de 0 a 65535 como en SDL_JoystickRumble;
++     * con dos motores el primero es el de baja frecuencia (fuerte) y el segundo el de alta (suave).
++     * Con ambas a 0 se detiene. Dura 1 s: SDL vuelve a llamar mientras sigue la vibración.
++     */
++    public static void joystickRumble(int device_id, int low, int high) {
++        try {
++            InputDevice device = InputDevice.getDevice(device_id);
++            if (device == null) return;
++            VibratorManager manager = device.getVibratorManager();
++            int[] ids = manager.getVibratorIds();
++            if (ids.length == 0) return;
++            if (low == 0 && high == 0) {
++                manager.cancel();
++                return;
++            }
++            CombinedVibration.ParallelCombination combinacion = CombinedVibration.startParallel();
++            for (int i = 0; i < ids.length; i++) {
++                int fuerza = ids.length == 1 ? Math.max(low, high) : (i == 0 ? low : high);
++                if (fuerza > 0) {
++                    int amplitud = Math.max(1, Math.min(255, fuerza * 255 / 65535));
++                    combinacion.addVibrator(ids[i], VibrationEffect.createOneShot(1000, amplitud));
++                }
++            }
++            manager.vibrate(combinacion.combine());
++        } catch (Exception e) {
++            Log.w("SDL", "joystickRumble: " + e);
++        }
++    }
++
+     /**
+      * This method is called by SDL using JNI.
+      */
+diff --git a/src/core/android/SDL_android.c b/src/core/android/SDL_android.c
+index 86f272e..270fc8f 100644
+--- a/src/core/android/SDL_android.c
++++ b/src/core/android/SDL_android.c
+@@ -362,6 +362,8 @@ static jmethodID midPollInputDevices;
+ static jmethodID midPollHapticDevices;
+ static jmethodID midHapticRun;
+ static jmethodID midHapticStop;
++static jmethodID midJoystickHasRumble;
++static jmethodID midJoystickRumble;
+ 
+ /* Accelerometer data storage */
+ static SDL_DisplayOrientation displayOrientation;
+@@ -723,6 +725,10 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeSetupJNI)(JNIEnv *env
+                                              "hapticRun", "(IFI)V");
+     midHapticStop = (*env)->GetStaticMethodID(env, mControllerManagerClass,
+                                               "hapticStop", "(I)V");
++    midJoystickHasRumble = (*env)->GetStaticMethodID(env, mControllerManagerClass,
++                                                     "joystickHasRumble", "(I)Z");
++    midJoystickRumble = (*env)->GetStaticMethodID(env, mControllerManagerClass,
++                                                  "joystickRumble", "(III)V");
+ 
+     if (!midPollInputDevices || !midPollHapticDevices || !midHapticRun || !midHapticStop) {
+         __android_log_print(ANDROID_LOG_WARN, "SDL", "Missing some Java callbacks, do you have the latest version of SDLControllerManager.java?");
+@@ -2177,6 +2183,23 @@ void Android_JNI_HapticRun(int device_id, float intensity, int length)
+     (*env)->CallStaticVoidMethod(env, mControllerManagerClass, midHapticRun, device_id, intensity, length);
+ }
+ 
++SDL_bool Android_JNI_JoystickHasRumble(int device_id)
++{
++    JNIEnv *env = Android_JNI_GetEnv();
++    if (!midJoystickHasRumble) {
++        return SDL_FALSE;
++    }
++    return (*env)->CallStaticBooleanMethod(env, mControllerManagerClass, midJoystickHasRumble, device_id) ? SDL_TRUE : SDL_FALSE;
++}
++
++void Android_JNI_JoystickRumble(int device_id, Uint16 low, Uint16 high)
++{
++    JNIEnv *env = Android_JNI_GetEnv();
++    if (midJoystickRumble) {
++        (*env)->CallStaticVoidMethod(env, mControllerManagerClass, midJoystickRumble, device_id, (jint)low, (jint)high);
++    }
++}
++
+ void Android_JNI_HapticStop(int device_id)
+ {
+     JNIEnv *env = Android_JNI_GetEnv();
+diff --git a/src/core/android/SDL_android.h b/src/core/android/SDL_android.h
+index 650b794..1a3a6ce 100644
+--- a/src/core/android/SDL_android.h
++++ b/src/core/android/SDL_android.h
+@@ -92,6 +92,8 @@ void Android_JNI_PollInputDevices(void);
+ void Android_JNI_PollHapticDevices(void);
+ void Android_JNI_HapticRun(int device_id, float intensity, int length);
+ void Android_JNI_HapticStop(int device_id);
++SDL_bool Android_JNI_JoystickHasRumble(int device_id);
++void Android_JNI_JoystickRumble(int device_id, Uint16 low, Uint16 high);
+ 
+ /* Video */
+ void Android_JNI_SuspendScreenSaver(SDL_bool suspend);
+diff --git a/src/joystick/android/SDL_sysjoystick.c b/src/joystick/android/SDL_sysjoystick.c
+index e0c228a..3c5e01d 100644
+--- a/src/joystick/android/SDL_sysjoystick.c
++++ b/src/joystick/android/SDL_sysjoystick.c
+@@ -591,7 +591,12 @@ static int ANDROID_JoystickOpen(SDL_Joystick *joystick, int device_index)
+ 
+ static int ANDROID_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
+ {
+-    return SDL_Unsupported();
++    SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
++    if (!item || item->is_accelerometer) {
++        return SDL_Unsupported();
++    }
++    Android_JNI_JoystickRumble(item->device_id, low_frequency_rumble, high_frequency_rumble);
++    return 0;
+ }
+ 
+ static int ANDROID_JoystickRumbleTriggers(SDL_Joystick *joystick, Uint16 left_rumble, Uint16 right_rumble)
+@@ -601,6 +606,10 @@ static int ANDROID_JoystickRumbleTriggers(SDL_Joystick *joystick, Uint16 left_ru
+ 
+ static Uint32 ANDROID_JoystickGetCapabilities(SDL_Joystick *joystick)
+ {
++    SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
++    if (item && !item->is_accelerometer && Android_JNI_JoystickHasRumble(item->device_id)) {
++        return SDL_JOYCAP_RUMBLE;
++    }
+     return 0;
+ }
+ 

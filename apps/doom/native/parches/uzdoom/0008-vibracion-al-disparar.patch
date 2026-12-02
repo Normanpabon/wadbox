@@ -1,0 +1,79 @@
+diff --git a/src/playsim/p_user.cpp b/src/playsim/p_user.cpp
+index 23ba8db..e75ac32 100644
+--- a/src/playsim/p_user.cpp
++++ b/src/playsim/p_user.cpp
+@@ -46,6 +46,7 @@
+ #include "g_levellocals.h"
+ #include "gi.h"
+ #include "gstrings.h"
++#include "m_haptics.h"
+ #include "i_net.h"
+ #include "intermission/intermission.h"
+ #include "m_random.h"
+@@ -1626,6 +1627,53 @@ FSerializer& FSafePosition::Serialize(FSerializer& arc, const char* name)
+ //
+ //----------------------------------------------------------------------------
+ 
++EXTERN_CVAR(Bool, haptics_do_action)
++
++// Wadbox: vibrar al disparar sin depender del sonido. Los mods como Brutal Doom reproducen el disparo de
++// maneras que no marcan el sonido como acción del jugador y la vibración nunca se pedía.
++// 0 desactivada, 1 leve, 2 media, 3 fuerte.
++CVARD(Int, wadbox_haptics_fire, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG, "haptic feedback level when firing uses ammo (0-3)")
++
++// Munición total del jugador. Se suma todo el inventario de tipo Ammo, no solo el del arma lista: los
++// mods que gestionan sus cargadores a mano (Brutal Doom) no declaran la munición en el arma.
++static int WadboxTotalAmmo(AActor *mo)
++{
++	PClassActor *ammoClass = PClass::FindActor(NAME_Ammo);
++	int total = 0;
++	for (AActor *item = mo->Inventory; item != nullptr; item = item->Inventory)
++	{
++		if (item->IsKindOf(ammoClass)) total += item->IntVar(NAME_Amount);
++	}
++	return total;
++}
++
++// Un disparo es que baje la munición mientras el jugador mantiene pulsado el ataque y sigue con la
++// misma arma. Vale para cualquier arma o mod.
++static void WadboxFireRumble(player_t *player)
++{
++	static AActor *lastWeapon = nullptr; // solo se compara, nunca se usa
++	static int lastAmmo = -1;
++
++	AActor *weapon = player->ReadyWeapon;
++	int ammo = player->mo != nullptr ? WadboxTotalAmmo(player->mo) : -1;
++	int level = clamp((int)wadbox_haptics_fire, 0, 3);
++
++	if (level > 0 && haptics_do_action && weapon != nullptr && weapon == lastWeapon
++		&& lastAmmo >= 0 && ammo >= 0 && ammo < lastAmmo
++		&& (player->cmd.buttons & (BT_ATTACK | BT_ALTATTACK)))
++	{
++		// ticks, alta frecuencia, baja frecuencia, gatillo izquierdo y derecho
++		static const struct { int ticks; double hf, lf, lt, rt; } patterns[] = {
++			{0, 0, 0, 0, 0}, {2, .2, .3, .2, .2}, {3, .4, .5, .4, .4}, {5, .7, .8, .6, .6},
++		};
++		const auto &p = patterns[level];
++		Joy_Rumble(weapon->GetClass()->TypeName, p.ticks, p.hf, p.lf, p.lt, p.rt);
++	}
++
++	lastWeapon = weapon;
++	lastAmmo = ammo;
++}
++
+ void P_PlayerThink (player_t *player)
+ {
+ 	usercmd_t *cmd = &player->cmd;
+@@ -1635,6 +1683,12 @@ void P_PlayerThink (player_t *player)
+ 		I_Error ("No player %td start\n", player - players + 1);
+ 	}
+ 
++	// Wadbox: solo el jugador local siente su propia vibración
++	if (player == &players[consoleplayer])
++	{
++		WadboxFireRumble(player);
++	}
++
+ 	for (unsigned int i = 0u; i < 3u; ++i)
+ 	{
+ 		if (fabs(player->angleOffsetTargets[i].Degrees()) >= EQUAL_EPSILON)

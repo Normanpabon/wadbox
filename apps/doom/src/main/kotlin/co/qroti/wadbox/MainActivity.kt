@@ -24,9 +24,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.qroti.wadbox.data.FreedoomInstaller
 import co.qroti.wadbox.data.WadImporter
+import co.qroti.wadbox.engine.AjustesJuegoStore
 import co.qroti.wadbox.engine.ProfileStore
 import co.qroti.wadbox.engine.TouchLayoutStore
 import co.qroti.wadbox.engine.crearMotor
+import co.qroti.wadbox.ui.Ajustes
 import co.qroti.wadbox.ui.EditorControles
 import co.qroti.wadbox.ui.TemaDoom
 import java.io.File
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         val controles = TouchLayoutStore(File(filesDir, TouchLayoutStore.FILE_NAME))
+        val ajustes = AjustesJuegoStore(File(filesDir, AjustesJuegoStore.FILE_NAME))
         val app = applicationContext
         val carpetaIwads = File(filesDir, "iwads")
         val carpetaMods = File(filesDir, "mods")
@@ -59,10 +62,11 @@ class MainActivity : ComponentActivity() {
             TemaDoom {
                 val viewModel: LauncherViewModel = viewModel(factory = fabrica)
                 var editando by rememberSaveable { mutableStateOf(false) }
+                var enAjustes by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(editando) { pantallaDeEdicion(editando) }
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    if (editando) {
-                        EditorControles(
+                    when {
+                        editando -> EditorControles(
                             inicial = remember { controles.load() },
                             alGuardar = {
                                 controles.save(it)
@@ -70,8 +74,21 @@ class MainActivity : ComponentActivity() {
                             },
                             alCancelar = { editando = false },
                         )
-                    } else {
-                        LauncherScreen(viewModel, alEditarControles = { editando = true })
+                        enAjustes -> Ajustes(
+                            inicial = remember { ajustes.load() },
+                            alVolver = {
+                                ajustes.save(it)
+                                enAjustes = false
+                            },
+                            alEditarControles = {
+                                ajustes.save(it)
+                                editando = true
+                            },
+                        )
+                        else -> LauncherScreen(
+                            viewModel,
+                            alAbrirAjustes = { enAjustes = true },
+                        )
                     }
                 }
             }
