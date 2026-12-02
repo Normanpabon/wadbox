@@ -1,7 +1,7 @@
 # Wadbox
 
 Código fuente de Wadbox (`co.qroti.wadbox`), un lanzador de juegos de motor Doom para Android
-que usa [UZDoom](https://github.com/UZDoom/UZDoom). Generado del commit `20fc97e6`.
+que usa [UZDoom](https://github.com/UZDoom/UZDoom). Generado del commit `da107d69`.
 
 ## Licencia
 
