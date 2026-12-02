@@ -1,0 +1,59 @@
+--- a/libraries/ZMusic/thirdparty/CMakeLists.txt
++++ b/libraries/ZMusic/thirdparty/CMakeLists.txt
+@@ -28,4 +28,7 @@
+ add_subdirectory(wildmidi)
+ add_subdirectory(oplsynth)
+ add_subdirectory(libxmp)
+-add_subdirectory(fluidsynth/src)
++# Android: FluidSynth exige glib; los demás sintetizadores cubren la música MIDI
++if(NOT ANDROID)
++	add_subdirectory(fluidsynth/src)
++endif()
+--- a/libraries/ZMusic/source/CMakeLists.txt
++++ b/libraries/ZMusic/source/CMakeLists.txt
+@@ -1,3 +1,11 @@
++if(ANDROID)
++	set(ZMUSIC_FLUID_SRC "stub")
++	set(ZMUSIC_FLUID_LIB "")
++else()
++	set(ZMUSIC_FLUID_SRC "mididevice")
++	set(ZMUSIC_FLUID_LIB fluidsynth)
++endif()
++
+ # zmusic-obj doesn't actually build anything itself, but rather all sources are
+ # added as interface sources.  Thus whatever links to zmusic-obj will be in
+ # charge of compiling.  As a result any properties set on zmusic-obj should be
+@@ -12,7 +20,7 @@
+ 	mididevices/music_opl_mididevice.cpp
+ 	mididevices/music_opnmidi_mididevice.cpp
+ 	mididevices/music_timiditypp_mididevice.cpp
+-	mididevices/music_fluidsynth_mididevice.cpp
++	mididevices/music_fluidsynth_${ZMUSIC_FLUID_SRC}.cpp
+ 	mididevices/music_softsynth_mididevice.cpp
+ 	mididevices/music_timidity_mididevice.cpp
+ 	mididevices/music_wildmidi_mididevice.cpp
+@@ -164,8 +172,8 @@
+ target_include_directories(zmusic INTERFACE $<INSTALL_INTERFACE:include> $<BUILD_INTERFACE:${ZMusic_SOURCE_DIR}/include> $<BUILD_INTERFACE:${ZMusic_SOURCE_DIR}/source/loader>)
+ target_include_directories(zmusiclite INTERFACE $<INSTALL_INTERFACE:include> $<BUILD_INTERFACE:${ZMusic_SOURCE_DIR}/include>)
+ 
+-target_link_libraries_hidden(zmusic zmusic-obj adl oplsynth opn timidity timidityplus wildmidi fluidsynth)
+-target_link_libraries_hidden(zmusiclite zmusic-obj fluidsynth)
++target_link_libraries_hidden(zmusic zmusic-obj adl oplsynth opn timidity timidityplus wildmidi ${ZMUSIC_FLUID_LIB})
++target_link_libraries_hidden(zmusiclite zmusic-obj ${ZMUSIC_FLUID_LIB})
+ 
+ target_compile_definitions(zmusic PUBLIC $<$<STREQUAL:$<TARGET_PROPERTY:zmusic,TYPE>,STATIC_LIBRARY>:ZMUSIC_STATIC>)
+ target_compile_definitions(zmusiclite PRIVATE ZMUSIC_LITE=1 PUBLIC $<$<STREQUAL:$<TARGET_PROPERTY:zmusiclite,TYPE>,STATIC_LIBRARY>:ZMUSIC_STATIC>)
+--- /dev/null
++++ b/libraries/ZMusic/source/mididevices/music_fluidsynth_stub.cpp
+@@ -0,0 +1,11 @@
++// Sustituto sin FluidSynth (ADR 0018): pedir ese dispositivo informa el error y no suena.
++#include <stdexcept>
++#include "zmusic/zmusic_internal.h"
++#include "mididevice.h"
++
++FluidConfig fluidConfig;
++
++MIDIDevice *CreateFluidSynthMIDIDevice(int samplerate, const char *Args)
++{
++	throw std::runtime_error("FluidSynth no está disponible en esta compilación");
++}

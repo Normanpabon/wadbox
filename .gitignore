@@ -1,0 +1,28 @@
+# Infraestructura
+infra/packer/packer_cache/
+*.iso
+*.vmdk
+*.vmx
+*.nvram
+crash.log
+
+# Android / Gradle (Studio añadirá más al generar el proyecto)
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+/.idea/
+captures/
+.kotlin/
+
+# Archivos del IDE de cualquier módulo
+.idea/
+
+# OUI: snapshots de IEEE y salidas del generador (sin revisar términos, no se versionan)
+apps/multitools/tools/oui/snapshots/
+apps/multitools/tools/oui/out/
+
+# Material de subida manual a Play (AAB, no versionado)
+build-subida/

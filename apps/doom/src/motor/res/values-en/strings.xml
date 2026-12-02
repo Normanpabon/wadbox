@@ -1,0 +1,4 @@
+<resources>
+    <string name="acerca_de_texto">Wadbox runs games with UZDoom (GPLv3), still in testing: with touch controls, keyboard, mouse and gamepad. It includes Freedoom (freedoom.org), licensed under a modified BSD license. Commercial WADs and mods are user-provided: the app does not include or download them.</string>
+    <string name="partida_en_curso">A game is already running. To switch, quit from its menu and press Play again.</string>
+</resources>

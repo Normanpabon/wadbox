@@ -1,0 +1,70 @@
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -342,7 +342,7 @@
+ 	add_definitions( "-DUSE_LIBVPX=1" )
+ 	include_directories( SYSTEM "${VPX_INCLUDE_DIR}" )
+ 	set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} ${VPX_LIBRARIES} )
+-else()
++elseif( NOT ANDROID )
+ 	message( SEND_ERROR "Could not find libvpx" )
+ endif()
+ 
+@@ -1275,10 +1275,20 @@
+ set( GAME_NONPCH_SOURCES ${GAME_SOURCES} )
+ list( REMOVE_ITEM GAME_NONPCH_SOURCES ${PCH_SOURCES} )
+ 
+-add_executable( zdoom MACOSX_BUNDLE ${GAME_SOURCES} )
++if( ANDROID )
++	# SDLActivity carga libmain.so y llama a SDL_main
++	add_library( zdoom SHARED ${GAME_SOURCES} )
++else()
++	add_executable( zdoom MACOSX_BUNDLE ${GAME_SOURCES} )
++endif()
+ 
+ target_include_directories( zdoom PRIVATE ${CMAKE_BINARY_DIR} )
+ 
++if( ANDROID )
++	# Debe ir después de OUTPUT_NAME del bloque general: se fija al final del archivo
++	cmake_language( DEFER CALL set_target_properties zdoom PROPERTIES OUTPUT_NAME main )
++endif()
++
+ option(USE_PCH "Enable Pre-compiled headers" ON)
+ if (USE_PCH)
+ 	target_precompile_headers( zdoom PRIVATE g_pch.h )
+--- a/src/common/platform/posix/sdl/i_main.cpp
++++ b/src/common/platform/posix/sdl/i_main.cpp
+@@ -63,6 +63,10 @@
+ 
+ static void Linux_I_TryRestart(char **argv)
+ {
++#ifdef __ANDROID__
++	// fexecve no existe en la API 26 y una Activity no se reinicia con exec
++	(void)argv;
++#else
+ 	// TODO: Check how Flatpak interacts with this, too
+ 
+ 	const char *appimage = getenv("APPIMAGE");
+@@ -75,6 +79,7 @@
+ 
+ 	int self_file = open("/proc/self/exe", O_RDONLY);
+ 	fexecve(self_file, argv, environ);
++#endif
+ }
+ #endif
+ 
+@@ -216,7 +221,14 @@
+ 
+ 	Args = new FArgs(argc, argv);
+ 
+-#ifdef PROGDIR
++#if defined(__ANDROID__)
++	// argv[0] no apunta a los datos: la app indica dónde dejó los .pk3 del motor
++	{
++		const char *datos = getenv("WADBOX_PROGDIR");
++		progdir = datos != nullptr ? datos : "./";
++		if (progdir.Len() == 0 || progdir[progdir.Len() - 1] != '/') progdir += "/";
++	}
++#elif defined(PROGDIR)
+ 	progdir = PROGDIR;
+ #else
+ 	char program[PATH_MAX];

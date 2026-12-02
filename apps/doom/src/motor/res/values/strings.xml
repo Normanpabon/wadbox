@@ -1,0 +1,4 @@
+<resources>
+    <string name="acerca_de_texto">Wadbox ejecuta los juegos con UZDoom (GPLv3), en pruebas: con controles táctiles, teclado, ratón y mando. Incluye Freedoom (freedoom.org), con licencia BSD modificada. Los WAD comerciales y los mods los aporta el usuario: la app no los incluye ni los descarga.</string>
+    <string name="partida_en_curso">Hay una partida abierta. Para cambiar de juego, sal desde el menú (Quit Game) y pulsa Jugar.</string>
+</resources>

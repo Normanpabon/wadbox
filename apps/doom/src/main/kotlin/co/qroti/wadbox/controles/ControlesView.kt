@@ -1,0 +1,201 @@
+package co.qroti.wadbox.controles
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import co.qroti.wadbox.engine.Direction
+import co.qroti.wadbox.engine.TouchAction
+import co.qroti.wadbox.engine.TouchControl
+import co.qroti.wadbox.engine.TouchLayout
+import co.qroti.wadbox.engine.TouchStick
+import kotlin.math.hypot
+
+/** Lo que los controles táctiles piden al motor. La variante con motor lo traduce a SDL. */
+interface SalidaControles {
+    fun tecla(codigo: Int, pulsada: Boolean)
+    fun disparo(pulsado: Boolean)
+    fun mirar(dx: Float, dy: Float)
+
+    /** Un toque corto fuera de los botones: sirve para elegir en los menús del juego. */
+    fun toque(x: Float, y: Float)
+
+    /** Cambia de arma: +1 la siguiente, -1 la anterior. */
+    fun arma(paso: Int)
+}
+
+/** Etiqueta corta que se dibuja dentro de cada botón. */
+fun TouchAction.etiqueta(): String = when (this) {
+    TouchAction.MOVE -> "✥"
+    TouchAction.FIRE -> "FIRE"
+    TouchAction.USE -> "USE"
+    TouchAction.JUMP -> "▲"
+    TouchAction.CROUCH -> "▼"
+    TouchAction.RELOAD -> "R"
+    TouchAction.PREV_WEAPON -> "‹"
+    TouchAction.NEXT_WEAPON -> "›"
+    TouchAction.MAP -> "MAP"
+    TouchAction.MENU -> "☰"
+    TouchAction.CONFIRM -> "OK"
+}
+
+/** Teclas de la configuración de fábrica del motor (WASD). */
+private val TECLAS_DIRECCION = mapOf(
+    Direction.FORWARD to KeyEvent.KEYCODE_W,
+    Direction.BACK to KeyEvent.KEYCODE_S,
+    Direction.LEFT to KeyEvent.KEYCODE_A,
+    Direction.RIGHT to KeyEvent.KEYCODE_D,
+)
+
+private val TECLAS = mapOf(
+    TouchAction.USE to KeyEvent.KEYCODE_E,
+    TouchAction.JUMP to KeyEvent.KEYCODE_SPACE,
+    TouchAction.CROUCH to KeyEvent.KEYCODE_CTRL_LEFT,
+    TouchAction.RELOAD to KeyEvent.KEYCODE_R,
+    TouchAction.MAP to KeyEvent.KEYCODE_TAB,
+    TouchAction.MENU to KeyEvent.KEYCODE_ESCAPE,
+    TouchAction.CONFIRM to KeyEvent.KEYCODE_ENTER,
+)
+
+/**
+ * Capa de controles sobre el juego: joystick, botones y, en el resto de la pantalla,
+ * arrastrar para mirar. Admite varios dedos a la vez.
+ */
+class ControlesView(
+    context: Context,
+    private val disposicion: TouchLayout,
+    private val salida: SalidaControles,
+) : View(context) {
+
+    private class Dedo(val control: TouchControl?, val inicioX: Float, val inicioY: Float, val inicio: Long) {
+        var x = inicioX
+        var y = inicioY
+        var arrastro = false
+    }
+
+    private val dedos = mutableMapOf<Int, Dedo>()
+    private var direcciones = emptySet<Direction>()
+    private val margenToque = ViewConfiguration.get(context).scaledTouchSlop
+    private val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun centroX(c: TouchControl) = c.x * width
+    private fun centroY(c: TouchControl) = c.y * height
+    private fun radio(c: TouchControl) = c.size * height / 2
+
+    private fun controlEn(x: Float, y: Float): TouchControl? = disposicion.controls
+        .filter { it.visible && hypot(x - centroX(it), y - centroY(it)) <= radio(it) }
+        .minByOrNull { hypot(x - centroX(it), y - centroY(it)) }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // El ratón va directo al juego
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
+        val indice = event.actionIndex
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val x = event.getX(indice)
+                val y = event.getY(indice)
+                val dedo = Dedo(controlEn(x, y), x, y, event.eventTime)
+                dedos[event.getPointerId(indice)] = dedo
+                dedo.control?.let { pulsar(it, dedo, true) }
+            }
+            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+                val dedo = dedos[event.getPointerId(i)] ?: continue
+                arrastrar(dedo, event.getX(i), event.getY(i))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val dedo = dedos.remove(event.getPointerId(indice)) ?: return true
+                val control = dedo.control
+                if (control != null) {
+                    pulsar(control, dedo, false)
+                } else if (!dedo.arrastro && event.eventTime - dedo.inicio < ViewConfiguration.getLongPressTimeout()) {
+                    salida.toque(dedo.x, dedo.y)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> soltarTodo()
+        }
+        invalidate()
+        return true
+    }
+
+    private fun arrastrar(dedo: Dedo, x: Float, y: Float) {
+        val dx = x - dedo.x
+        val dy = y - dedo.y
+        dedo.x = x
+        dedo.y = y
+        if (hypot(x - dedo.inicioX, y - dedo.inicioY) > margenToque) dedo.arrastro = true
+        val control = dedo.control
+        when {
+            control?.action == TouchAction.MOVE -> moverJoystick(control, x, y)
+            // Arrastrar desde el botón de disparo también apunta
+            control == null && dedo.arrastro || control?.action == TouchAction.FIRE ->
+                salida.mirar(dx * disposicion.sensitivity, dy * disposicion.sensitivity)
+        }
+    }
+
+    private fun pulsar(control: TouchControl, dedo: Dedo, pulsado: Boolean) {
+        when (control.action) {
+            TouchAction.MOVE ->
+                if (pulsado) moverJoystick(control, dedo.x, dedo.y) else cambiarDirecciones(emptySet())
+            TouchAction.FIRE -> salida.disparo(pulsado)
+            TouchAction.PREV_WEAPON -> if (pulsado) salida.arma(-1)
+            TouchAction.NEXT_WEAPON -> if (pulsado) salida.arma(1)
+            else -> TECLAS[control.action]?.let { salida.tecla(it, pulsado) }
+        }
+    }
+
+    private fun moverJoystick(control: TouchControl, x: Float, y: Float) = cambiarDirecciones(
+        TouchStick.directions((x - centroX(control)) / radio(control), (y - centroY(control)) / radio(control)),
+    )
+
+    private fun cambiarDirecciones(nuevas: Set<Direction>) {
+        (direcciones - nuevas).forEach { salida.tecla(TECLAS_DIRECCION.getValue(it), false) }
+        (nuevas - direcciones).forEach { salida.tecla(TECLAS_DIRECCION.getValue(it), true) }
+        direcciones = nuevas
+    }
+
+    /** Suelta lo que esté pulsado: evita teclas atascadas al ocultar la capa o salir. */
+    fun soltarTodo() {
+        dedos.values.toList().also { dedos.clear() }.forEach { dedo ->
+            dedo.control?.let { pulsar(it, dedo, false) }
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val pulsados = dedos.values.mapNotNull { it.control?.action }.toSet()
+        disposicion.controls.filter { it.visible }.forEach { control ->
+            dibujarControl(canvas, control, control.action in pulsados)
+        }
+    }
+
+    private fun dibujarControl(canvas: Canvas, control: TouchControl, pulsado: Boolean) {
+        val alfa = (control.opacity * 255).toInt()
+        val x = centroX(control)
+        val y = centroY(control)
+        val r = radio(control)
+        relleno.color = if (pulsado) 0xFF8B0000.toInt() else 0xFF101010.toInt()
+        relleno.alpha = alfa * 2 / 3
+        canvas.drawCircle(x, y, r, relleno)
+        borde.color = 0xFFE04030.toInt()
+        borde.alpha = alfa
+        borde.strokeWidth = r * 0.07f
+        canvas.drawCircle(x, y, r, borde)
+        texto.color = 0xFFFFFFFF.toInt()
+        texto.alpha = alfa
+        val etiqueta = control.action.etiqueta()
+        texto.textSize = r * if (etiqueta.length > 1) 0.55f else 0.9f
+        canvas.drawText(etiqueta, x, y - (texto.ascent() + texto.descent()) / 2, texto)
+    }
+}

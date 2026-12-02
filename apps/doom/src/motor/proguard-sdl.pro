@@ -1,0 +1,2 @@
+-keep class org.libsdl.app.** { *; }
+-keep class co.qroti.wadbox.motor.MotorActivity { *; }
