@@ -9,6 +9,11 @@ object SalidaSdl : SalidaControles {
 
     private var botones = 0
 
+    /** Implementada en el motor (parche 0006). */
+    private external fun menuAbierto(): Boolean
+
+    override fun enMenu() = menuAbierto()
+
     override fun tecla(codigo: Int, pulsada: Boolean) {
         if (pulsada) SDLActivity.onNativeKeyDown(codigo) else SDLActivity.onNativeKeyUp(codigo)
     }

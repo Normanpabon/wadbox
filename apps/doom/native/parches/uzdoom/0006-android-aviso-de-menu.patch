@@ -1,0 +1,23 @@
+diff --git a/src/common/platform/posix/sdl/i_main.cpp b/src/common/platform/posix/sdl/i_main.cpp
+index b256723..9e3b680 100644
+--- a/src/common/platform/posix/sdl/i_main.cpp
++++ b/src/common/platform/posix/sdl/i_main.cpp
+@@ -113,6 +113,18 @@ FArgs *Args;
+ // PRIVATE DATA DEFINITIONS ------------------------------------------------
+ 
+ 
++#ifdef __ANDROID__
++#include <jni.h>
++#include "menustate.h"
++
++// Los controles táctiles de Wadbox usan las flechas mientras hay un menú abierto
++extern "C" JNIEXPORT jboolean JNICALL
++Java_co_qroti_wadbox_motor_SalidaSdl_menuAbierto(JNIEnv *, jobject)
++{
++	return menuactive != MENU_Off ? JNI_TRUE : JNI_FALSE;
++}
++#endif
++
+ // CODE --------------------------------------------------------------------
+ 
+ 

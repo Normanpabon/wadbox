@@ -60,6 +60,13 @@ class MotorActivity : SDLActivity() {
         controles.visibility = View.INVISIBLE
     }
 
+    /**
+     * SDL pide cualquier orientación para su ventana redimensionable y, con el teléfono derecho,
+     * el juego quedaba en vertical con los botones encimados: solo se permite apaisado.
+     */
+    override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String) =
+        super.setOrientationBis(w, h, resizable, "LandscapeLeft LandscapeRight")
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
             ocultarControles()

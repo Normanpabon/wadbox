@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -15,6 +17,7 @@ import co.qroti.wadbox.engine.TouchAction
 import co.qroti.wadbox.engine.TouchControl
 import co.qroti.wadbox.engine.TouchLayout
 import co.qroti.wadbox.engine.TouchStick
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Lo que los controles táctiles piden al motor. La variante con motor lo traduce a SDL. */
@@ -28,6 +31,9 @@ interface SalidaControles {
 
     /** Cambia de arma: +1 la siguiente, -1 la anterior. */
     fun arma(paso: Int)
+
+    /** Hay un menú del juego abierto: se recorre con las flechas, no con las teclas de moverse. */
+    fun enMenu(): Boolean
 }
 
 /** Etiqueta corta que se dibuja dentro de cada botón. */
@@ -52,6 +58,18 @@ private val TECLAS_DIRECCION = mapOf(
     Direction.LEFT to KeyEvent.KEYCODE_A,
     Direction.RIGHT to KeyEvent.KEYCODE_D,
 )
+
+private val FLECHAS = mapOf(
+    Direction.FORWARD to KeyEvent.KEYCODE_DPAD_UP,
+    Direction.BACK to KeyEvent.KEYCODE_DPAD_DOWN,
+    Direction.LEFT to KeyEvent.KEYCODE_DPAD_LEFT,
+    Direction.RIGHT to KeyEvent.KEYCODE_DPAD_RIGHT,
+)
+
+/** En un menú hay que inclinar el joystick más que jugando, para no saltar opciones sin querer. */
+private const val ZONA_MUERTA_MENU = 0.4f
+private const val ESPERA_REPETIR_MS = 400L
+private const val REPETIR_MS = 180L
 
 private val TECLAS = mapOf(
     TouchAction.USE to KeyEvent.KEYCODE_E,
@@ -81,6 +99,16 @@ class ControlesView(
 
     private val dedos = mutableMapOf<Int, Dedo>()
     private var direcciones = emptySet<Direction>()
+    private var pasoMenu: Direction? = null
+    private val reloj = Handler(Looper.getMainLooper())
+    private val repetir = object : Runnable {
+        override fun run() {
+            val paso = pasoMenu ?: return
+            if (!salida.enMenu()) return
+            pulsarFlecha(paso)
+            reloj.postDelayed(this, REPETIR_MS)
+        }
+    }
     private val margenToque = ViewConfiguration.get(context).scaledTouchSlop
     private val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
     private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -147,7 +175,12 @@ class ControlesView(
     private fun pulsar(control: TouchControl, dedo: Dedo, pulsado: Boolean) {
         when (control.action) {
             TouchAction.MOVE ->
-                if (pulsado) moverJoystick(control, dedo.x, dedo.y) else cambiarDirecciones(emptySet())
+                if (pulsado) {
+                    moverJoystick(control, dedo.x, dedo.y)
+                } else {
+                    moverEnMenu(null)
+                    cambiarDirecciones(emptySet())
+                }
             TouchAction.FIRE -> salida.disparo(pulsado)
             TouchAction.PREV_WEAPON -> if (pulsado) salida.arma(-1)
             TouchAction.NEXT_WEAPON -> if (pulsado) salida.arma(1)
@@ -155,9 +188,36 @@ class ControlesView(
         }
     }
 
-    private fun moverJoystick(control: TouchControl, x: Float, y: Float) = cambiarDirecciones(
-        TouchStick.directions((x - centroX(control)) / radio(control), (y - centroY(control)) / radio(control)),
-    )
+    private fun moverJoystick(control: TouchControl, x: Float, y: Float) {
+        val dx = (x - centroX(control)) / radio(control)
+        val dy = (y - centroY(control)) / radio(control)
+        if (salida.enMenu()) {
+            cambiarDirecciones(emptySet())
+            // Solo cuatro direcciones: la del eje en el que más se inclina
+            val direcciones = TouchStick.directions(dx, dy, ZONA_MUERTA_MENU)
+            val horizontal = abs(dx) > abs(dy)
+            moverEnMenu(direcciones.firstOrNull { (it == Direction.LEFT || it == Direction.RIGHT) == horizontal })
+        } else {
+            moverEnMenu(null)
+            cambiarDirecciones(TouchStick.directions(dx, dy))
+        }
+    }
+
+    /** Un paso al inclinar; si se mantiene, repite tras una pausa. */
+    private fun moverEnMenu(paso: Direction?) {
+        if (paso == pasoMenu) return
+        reloj.removeCallbacks(repetir)
+        pasoMenu = paso
+        if (paso != null) {
+            pulsarFlecha(paso)
+            reloj.postDelayed(repetir, ESPERA_REPETIR_MS)
+        }
+    }
+
+    private fun pulsarFlecha(paso: Direction) {
+        salida.tecla(FLECHAS.getValue(paso), true)
+        salida.tecla(FLECHAS.getValue(paso), false)
+    }
 
     private fun cambiarDirecciones(nuevas: Set<Direction>) {
         (direcciones - nuevas).forEach { salida.tecla(TECLAS_DIRECCION.getValue(it), false) }
